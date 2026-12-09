@@ -31,22 +31,36 @@ añadir repos (si existe) antes de darlo por omitido.
 
 Para cada repo de la lista:
 
-- Si el repo no existe, no tienes acceso o no tiene rama `release-(WIP)`
-  (`gh api "repos/{repo}/branches/release-(WIP)"` da 404/403), anótalo como
+- Rama de release: `release-(WIP)`; si no existe, `release-WIP` (carfinz_mx
+  la llama así). Abajo, `{release}` es la que exista. Si el repo no existe, no
+  tienes acceso o no tiene ninguna de las dos
+  (`gh api "repos/{repo}/branches/{release}"` da 404/403), anótalo como
   "omitido" con el motivo y sigue.
 - Rama destino: `master`; si no existe, `main`. Si no hay ninguna, omítelo.
-- Cambios: `gh api "repos/{repo}/compare/{destino}...release-(WIP)" --jq '.files | length'`.
-  Usa el número de ficheros, no `ahead_by`: los merges de releases
-  anteriores dejan commits "por delante" aunque no haya diferencias de código.
+- Sincroniza la release con el destino. Las releases se fusionan en master
+  con squash, así que sus commits nunca entran en el historial de master. Si
+  después no se fusiona master en la release, la PR siguiente vuelve a
+  enseñar los sprints ya subidos e infla el diff. Fusiona directamente, sin
+  preguntar:
+  `gh api "repos/{repo}/merges" -f base={release} -f head={destino} -f "commit_message=Merge branch '{destino}' into {release}"`.
+  - 201: fusionado; anótalo ("master fusionado en release").
+  - 204: ya estaba al día; nada que hacer.
+  - 409 (conflicto), 403/422 (rama protegida, sin permiso) u otro error: no
+    lo fuerces ni lo resuelvas a mano. Anota el motivo y sigue: la PR de ese
+    repo saldrá con el diff inflado y hay que avisarlo en el plan.
+  - No hagas esta fusión si ya hay una PR abierta de la release con revisiones
+    aprobadas: anótalo y pregunta, porque cambia lo que QA ya revisó.
+- Cambios, después de sincronizar:
+  `gh api "repos/{repo}/compare/{destino}...{release}" --jq '.files | length'`.
   Si es 0, anótalo como "sin cambios".
 - PR ya abierta:
-  `gh api "repos/{repo}/pulls?base={destino}&head={owner}:release-(WIP)&state=open"`.
+  `gh api "repos/{repo}/pulls?base={destino}&head={owner}:{release}&state=open"`.
   Si hay una, anota su enlace y no crees otra.
 
 ## 2. Enseña el plan y confirma
 
-Muestra una tabla: repo, ficheros cambiados, commits (`ahead_by`), acción
-(crear PR / ya abierta / sin cambios / omitido y motivo). Pregunta si se
+Muestra una tabla: repo, sincronización (fusionado / al día / error y
+motivo), ficheros cambiados, commits (`ahead_by`), acción (crear PR / ya abierta / sin cambios / omitido y motivo). Pregunta si se
 crean las PR y se avisa en #qa. Sin confirmación, para.
 
 ## 3. Crea las PR
@@ -61,7 +75,7 @@ Para cada repo con acción "crear PR":
   de PR (`.github/pull_request_template.md`), rellénala con eso.
 - Crea la PR lista para revisión (no draft: es la subida a producción, no una
   feature):
-  `gh api "repos/{repo}/pulls" -f title=... -f "head=release-(WIP)" -f base={destino} -f body=...`
+  `gh api "repos/{repo}/pulls" -f title=... -f "head={release}" -f base={destino} -f body=...`
 - Si falla, anota el error y sigue con el resto.
 
 ## 4. Avisa a QA
