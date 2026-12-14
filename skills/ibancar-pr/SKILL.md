@@ -31,13 +31,21 @@ Para y pregunta ante cualquier duda: una PR es visible para todo el equipo.
   release-(WIP) no tiene: `git log --format=%H "origin/release-(WIP)"..origin/develop`.
   Si alguno está en la rama (`git merge-base --is-ancestor <commit> HEAD`),
   avisa de que la rama no salió de `release-(WIP)` y para. No lo arregles
-  sin permiso.
+  sin permiso. Para sacar una rama nueva de release usa siempre
+  `git switch --no-track -c TI-XXXX-<descripcion-corta> "origin/release-(WIP)"`:
+  sin `--no-track` la rama queda siguiendo a release y un push o una
+  sincronización del IDE sube los commits a `release-(WIP)`.
+- Upstream: `git rev-parse --abbrev-ref "@{u}"`. Si devuelve algo distinto de
+  `origin/<rama>` (sobre todo `release-(WIP)`, `develop`, `master` o `main`),
+  avisa, quítalo con `git branch --unset-upstream` y no empujes hasta que
+  el usuario lo confirme.
 
 ## 2. Prepara
 
 - Cambios sin commitear: enséñalos y pregunta si se incluyen. No hagas commit
   sin permiso.
-- Empuja la rama: `git push -u origin <rama>`.
+- Empuja la rama con destino explícito, nunca con `git push` a secas:
+  `git push -u origin HEAD:refs/heads/<rama>`.
 - Si ya hay una PR abierta para la rama
   (`gh api "repos/{owner}/{repo}/pulls?head={owner}:{rama}&state=open"`), da su
   enlace y para.
